@@ -1,16 +1,17 @@
 package com.exini.dicom.data
 
-import java.math.BigInteger
-import java.net.URI
-import java.time.{ LocalDate, LocalTime, ZoneOffset }
-
 import com.exini.dicom.data.DicomElements._
 import com.exini.dicom.data.DicomParts.HeaderPart
 import com.exini.dicom.data.TagPath.EmptyTagPath
 import com.exini.dicom.data.TestData._
 import org.scalatest.Assertion
+import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
+import java.math.BigInteger
+import java.net.URI
+import java.time.{ LocalDate, LocalTime, ZoneOffset, ZonedDateTime }
 
 class ElementsTest extends AnyFlatSpec with Matchers {
 
@@ -641,13 +642,26 @@ class ElementsTest extends AnyFlatSpec with Matchers {
   }
 
   it should "update zone offset" in {
-    val updatedZo1 = elements.setZoneOffset(ZoneOffset.of("-06:00")).zoneOffset
-    updatedZo1.toString shouldBe "-06:00"
-    val updatedZo2 = elements.set(ValueElement.fromString(Tag.TimezoneOffsetFromUTC, "+04:00")).zoneOffset
-    updatedZo2.toString shouldBe "+04:00"
+    val testElements = elements.set(ValueElement.fromString(Tag.AcquisitionDateTime, "20040329053559"))
+
+    def acquisitionAt(offset: ZoneOffset) = ZonedDateTime.of(2004, 3, 29, 5, 35, 59, 0, offset)
+
+    // Default zone is the system zone
+    testElements.getDateTime(Tag.AcquisitionDateTime).value shouldBe acquisitionAt(systemZone)
+
+    val updatedZo1 = testElements.setZoneOffset(ZoneOffset.of("-0600"))
+    updatedZo1.getDateTime(Tag.AcquisitionDateTime).value shouldBe acquisitionAt(ZoneOffset.of("-06:00"))
+
+    // DICOM format is &ZZXX, i.e. 5 characters, so the SH value is padded with a trailing space to "+0345 "
+    val updatedZo2 = testElements.set(ValueElement.fromString(Tag.TimezoneOffsetFromUTC, "+0345"))
+    updatedZo2.getDateTime(Tag.AcquisitionDateTime).value shouldBe acquisitionAt(ZoneOffset.of("+03:45"))
+
     val updatedZo3 =
-      elements.set(ValueElement.fromString(Tag.TimezoneOffsetFromUTC, "bad zone offset string")).zoneOffset
-    updatedZo3 shouldBe elements.zoneOffset
+      testElements.set(ValueElement.fromString(Tag.TimezoneOffsetFromUTC, "bad zone offset string")).zoneOffset
+    updatedZo3 shouldBe testElements.zoneOffset
+
+    val updatedZo4 = testElements.set(ValueElement.fromString(Tag.TimezoneOffsetFromUTC, "+1900")).zoneOffset
+    updatedZo4 shouldBe testElements.zoneOffset
   }
 
   it should "set sequence" in {

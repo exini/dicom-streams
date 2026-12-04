@@ -911,8 +911,8 @@ object Elements {
     groupLength :: fmiElements
   }
 
-  def parseZoneOffset(s: String): Option[ZoneOffset] =
-    try Option(ZoneOffset.of(s))
+  def parseZoneOffset(zoneOffsetString: String): Option[ZoneOffset] =
+    try Option(ZoneOffset.of(zoneOffsetString.trim))
     catch {
       case _: Throwable => None
     }
